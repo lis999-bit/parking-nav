@@ -71,6 +71,9 @@
   .b-none{background:#eef1f4;color:#7a858f}
   .fee{font-size:13.5px;color:#4a545e;margin-top:6px;line-height:1.5}
   .src{font-size:11.5px;color:#9aa4ad;margin-top:18px;line-height:1.5}
+  .recHead{display:flex;justify-content:space-between;align-items:center}
+  .linkBtn{border:none;background:none;color:#7a858f;font-size:13px;padding:6px 2px}
+  .xBtn{flex:none;color:#9aa4ad;font-size:16px;padding:4px 6px;cursor:pointer}
   .lot.mine{background:#ffc400;color:#3a2a00;width:28px;height:28px;font-size:15px;border-color:#fff;z-index:2}
   .lot.free{background:#12a150}
   .lot.paid{background:#e8770e}
@@ -235,6 +238,9 @@ function init() {
     var t = $('q').value.trim(); if (!t) return;
     $('q').blur(); search(t);
   });
+  // 검색창을 누르거나 글자를 칠 때 최근 검색한 곳을 보여 줘요
+  $('q').addEventListener('focus', function () { renderRecent(); });
+  $('q').addEventListener('input', function () { renderRecent(); });
   $('btnType').onclick = toggleType;
   $('btnRv').onclick = function () { openRv(pick || dest || loadCar()); };
   $('btnCar').onclick = openCar;
@@ -379,6 +385,44 @@ function clearMap() {
   if (pickOverlay) { pickOverlay.setMap(null); pickOverlay = null; }
 }
 
+/* ---------- 최근 검색한 곳 (이 폰의 브라우저에만, 최대 10곳) ---------- */
+var RKEY = 'pn-recent';
+function loadRecent() { try { return JSON.parse(localStorage.getItem(RKEY) || '[]'); } catch (e) { return []; } }
+function saveRecent(a) { try { localStorage.setItem(RKEY, JSON.stringify(a)); } catch (e) {} }
+function sameplace(a, b) { return a.name === b.name && hav(a.lat, a.lng, b.lat, b.lng) < 15; }
+function addRecent(d) {
+  var a = loadRecent().filter(function (r) { return !sameplace(r, d); });
+  a.unshift({ name: d.name, addr: d.addr || '', lat: d.lat, lng: d.lng, ts: Date.now() });
+  saveRecent(a.slice(0, 10));
+}
+function renderRecent() {
+  var t = $('q').value.trim(), all = loadRecent();
+  var a = t ? all.filter(function (r) { return r.name.indexOf(t) >= 0 || (r.addr || '').indexOf(t) >= 0; }) : all;
+  if (!all.length) return;
+  var h = '<div class="recHead"><h3>🕘 최근 검색</h3><button type="button" class="linkBtn" id="rClear">전체 지우기</button></div>';
+  if (!a.length) h += '<p class="muted">"' + esc(t) + '"와 맞는 최근 검색이 없어요. 검색 버튼을 눌러 새로 찾아보세요.</p>';
+  a.forEach(function (r, i) {
+    h += '<button class="item" data-i="' + i + '"><span class="ic">🕘</span><span class="tx"><b>' + esc(r.name) + '</b><span>' + esc(r.addr) +
+         '</span></span>' + starHtml(r) + '<span role="button" class="xBtn" aria-label="최근 검색에서 지우기">✕</span></button>';
+  });
+  setSheet(h);
+  $('sheet').querySelectorAll('.item').forEach(function (b) {
+    var r = a[+b.dataset.i];
+    b.onmousedown = function (e) { e.preventDefault(); };   // 누를 때 키보드가 닫히며 목록이 흔들리지 않게
+    b.onclick = function (e) {
+      if (e.target.closest('.xBtn')) { saveRecent(loadRecent().filter(function (x) { return !sameplace(x, r); })); renderRecent(); return; }
+      var st = e.target.closest('.starBtn');
+      if (st) { paintStar(st, toggleFav(r)); return; }
+      $('q').value = r.name; $('q').blur(); setDest(r);
+    };
+  });
+  $('rClear').onmousedown = function (e) { e.preventDefault(); };
+  $('rClear').onclick = function () {
+    if (!this.dataset.armed) { this.dataset.armed = '1'; this.textContent = '한 번 더 누르면 지워요'; return; }
+    saveRecent([]); toast('최근 검색을 지웠어요'); $('q').blur(); if (dest) setDest(dest, true), findLots(); else renderHome();
+  };
+}
+
 function setDest(p, quiet) {
   dest = { lat: p.lat, lng: p.lng, name: p.name, addr: p.addr || '' };
   try { localStorage.setItem('pn-last-dest', JSON.stringify({ lat: dest.lat, lng: dest.lng, name: dest.name, addr: dest.addr, ts: Date.now() })); } catch (e) {}
@@ -390,7 +434,7 @@ function setDest(p, quiet) {
   circle = new kakao.maps.Circle({ center: pos, radius: 100, strokeWeight: 2, strokeColor: '#03c75a', strokeOpacity: .95, strokeStyle: 'dash', fillColor: '#03c75a', fillOpacity: .08, map: map });
   $('hint').hidden = false;
   addSavedOverlays();
-  if (!quiet) findLots();
+  if (!quiet) { addRecent(dest); findLots(); }
 }
 
 function addOverlay(lat, lng, html, cls, onClick) {
