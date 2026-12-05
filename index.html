@@ -76,6 +76,9 @@
   .linkBtn{border:none;background:none;color:#7a858f;font-size:13px;padding:6px 2px}
   .xBtn{flex:none;color:#9aa4ad;font-size:16px;padding:4px 6px;cursor:pointer}
   .hit{padding:9px;cursor:pointer}
+  .lot{transition:transform .15s}
+  .lot.sel{transform:scale(1.45);box-shadow:0 0 0 3px #1d2329,0 3px 8px rgba(0,0,0,.45);animation:selPop .35s ease}
+  @keyframes selPop{0%{transform:scale(1)}60%{transform:scale(1.7)}100%{transform:scale(1.45)}}
   .lot.mine{background:#ffc400;color:#3a2a00}
   .lot.free{background:#12a150}
   .lot.paid{background:#e8770e}
@@ -455,6 +458,7 @@ function addOverlay(lat, lng, html, cls, onClick) {
   // clickable: 누른 게 지도 클릭으로 넘어가지 않고 P 자체의 클릭이 되게 해요
   var o = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(lat, lng), content: el, yAnchor: .5, clickable: true,
                                         zIndex: /mine/.test(cls) ? 4 : 3 });
+  o._lat = lat; o._lng = lng; o._el = inner; o._z = /mine/.test(cls) ? 4 : 3;
   o.setMap(map); overlays.push(o); return o;
 }
 
@@ -603,12 +607,26 @@ function renderSpotNew(lat, lng, acc) {
   $('sBack').onclick = function () { if (pickOverlay) { pickOverlay.setMap(null); pickOverlay = null; } back(); };
 }
 
+/* 지도에 있는 P를 고르면 그 P를 크게 강조하고, 빈 곳을 누른 경우에만 🚗 표시를 놓아요 */
+function highlightMarker(s) {
+  var found = false;
+  overlays.forEach(function (o) {
+    var on = !found && s && Math.abs(o._lat - s.lat) < 1e-7 && Math.abs(o._lng - s.lng) < 1e-7;
+    if (on) found = true;
+    if (o._el) o._el.classList.toggle('sel', !!on);
+    if (o.setZIndex) o.setZIndex(on ? 9 : o._z);
+  });
+  return found;
+}
 function choose(s) {
   pick = s;
-  if (pickOverlay) pickOverlay.setMap(null);
-  var el = document.createElement('div'); el.className = 'pin'; el.textContent = '🚗';
-  pickOverlay = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(s.lat, s.lng), content: el, yAnchor: .5, zIndex: 5 });
-  pickOverlay.setMap(map);
+  if (pickOverlay) { pickOverlay.setMap(null); pickOverlay = null; }
+  if (s.kind === 'tap' || !highlightMarker(s)) {
+    highlightMarker(null);
+    var el = document.createElement('div'); el.className = 'pin'; el.textContent = '🚗';
+    pickOverlay = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(s.lat, s.lng), content: el, yAnchor: .5, zIndex: 5 });
+    pickOverlay.setMap(map);
+  }
   map.panTo(new kakao.maps.LatLng(s.lat, s.lng));
   var m = Math.round(hav(s.lat, s.lng, dest.lat, dest.lng));
   var defName = s.kind === 'tap' ? dest.name + ' 앞 주차' : s.name;
