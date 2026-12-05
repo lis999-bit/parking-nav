@@ -22,6 +22,7 @@
   #btnCar{background:#e3ebff !important}
   #sf button{font-size:16px;font-weight:700;padding:0 16px;border:none;border-radius:12px;background:#03c75a;color:#fff}
   #mapWrap{position:relative;height:48vh;min-height:260px;flex:none}
+  #finder.searching #mapWrap{display:none}
   #map{width:100%;height:100%}
   .mapBtns{position:absolute;right:8px;top:8px;z-index:2;display:flex;flex-direction:column;gap:6px}
   .mapBtns button{font-size:13px;font-weight:700;padding:8px 10px;border:none;border-radius:10px;background:#fff;color:#1d2329;box-shadow:0 1px 4px rgba(0,0,0,.25)}
@@ -103,7 +104,7 @@
 <body>
 <div id="finder" hidden>
   <header>
-    <form id="sf"><button type="button" id="btnHome" aria-label="처음 화면">🏠</button><button type="button" id="btnCar" aria-label="내 차">🚙</button><input id="q" type="search" placeholder="목적지 검색 (예: 광양읍 다이소)" autocomplete="off"><button type="submit">검색</button></form>
+    <form id="sf"><button type="button" id="btnHome" aria-label="처음 화면">🏠</button><button type="button" id="btnCar" aria-label="내 차">🚙</button><input id="q" type="search" placeholder="목적지 검색" autocomplete="off"><button type="submit">검색</button></form>
   </header>
   <div id="mapWrap">
     <div id="map"></div>
@@ -240,7 +241,9 @@ function init() {
     $('q').blur(); search(t);
   });
   // 검색창을 누르거나 글자를 칠 때 최근 검색한 곳을 보여 줘요
-  $('q').addEventListener('focus', function () { renderRecent(); });
+  // 검색 중에는 지도를 접어서, 키보드가 올라와도 최근 검색 목록이 검색창 바로 아래에 보이게 해요
+  $('q').addEventListener('focus', function () { setSearching(true); renderRecent(); });
+  $('q').addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== $('q')) setSearching(false); }, 150); });
   $('q').addEventListener('input', function () { renderRecent(); });
   $('btnType').onclick = toggleType;
   $('btnRv').onclick = function () { openRv(pick || dest || loadCar()); };
@@ -384,6 +387,12 @@ function clearMap() {
   if (destMarker) destMarker.setMap(null);
   if (circle) circle.setMap(null);
   if (pickOverlay) { pickOverlay.setMap(null); pickOverlay = null; }
+}
+
+function setSearching(on) {
+  var f = $('finder'); if (f.classList.contains('searching') === on) return;
+  f.classList.toggle('searching', on);
+  if (!on && map && map.relayout) setTimeout(function () { map.relayout(); }, 50);
 }
 
 /* ---------- 최근 검색한 곳 (이 폰의 브라우저에만, 최대 10곳) ---------- */
