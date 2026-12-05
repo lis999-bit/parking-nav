@@ -74,7 +74,8 @@
   .recHead{display:flex;justify-content:space-between;align-items:center}
   .linkBtn{border:none;background:none;color:#7a858f;font-size:13px;padding:6px 2px}
   .xBtn{flex:none;color:#9aa4ad;font-size:16px;padding:4px 6px;cursor:pointer}
-  .lot.mine{background:#ffc400;color:#3a2a00;width:28px;height:28px;font-size:15px;border-color:#fff;z-index:2}
+  .hit{padding:9px;cursor:pointer}
+  .lot.mine{background:#ffc400;color:#3a2a00}
   .lot.free{background:#12a150}
   .lot.paid{background:#e8770e}
   .lot{background:#2a6ef0;color:#fff;font-weight:800;font-size:13px;width:24px;height:24px;border-radius:7px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);cursor:pointer}
@@ -438,9 +439,13 @@ function setDest(p, quiet) {
 }
 
 function addOverlay(lat, lng, html, cls, onClick) {
-  var el = document.createElement('div'); el.className = cls; el.innerHTML = html;
+  // 손가락으로 누르기 쉽게 보이는 P 둘레에 투명한 여백을 둬요
+  var el = document.createElement('div'); el.className = 'hit';
+  var inner = document.createElement('div'); inner.className = cls; inner.innerHTML = html; el.appendChild(inner);
   if (onClick) el.addEventListener('click', function (e) { e.stopPropagation(); onClick(); });
-  var o = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(lat, lng), content: el, yAnchor: .5, zIndex: /mine/.test(cls) ? 4 : 3 });
+  // clickable: 누른 게 지도 클릭으로 넘어가지 않고 P 자체의 클릭이 되게 해요
+  var o = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(lat, lng), content: el, yAnchor: .5, clickable: true,
+                                        zIndex: /mine/.test(cls) ? 4 : 3 });
   o.setMap(map); overlays.push(o); return o;
 }
 
@@ -695,7 +700,9 @@ function openCar() { var c = loadCar(); if (c) renderCarFound(c); else renderCar
 function showCarOnMap(c) {
   if (carOverlay) carOverlay.setMap(null);
   var el = document.createElement('div'); el.className = 'pin'; el.textContent = '🚙';
-  carOverlay = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(c.lat, c.lng), content: el, yAnchor: .5, zIndex: 6 });
+  el.style.cursor = 'pointer';
+  el.addEventListener('click', function (e) { e.stopPropagation(); var cc = loadCar(); if (cc) renderCarFound(cc); });
+  carOverlay = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(c.lat, c.lng), content: el, yAnchor: .5, clickable: true, zIndex: 6 });
   carOverlay.setMap(map);
 }
 function fitCarAndMe(c) {
